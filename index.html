@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DigAI — Dashboard Executivo | Atento</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    /* ─── RESET & BASE ─────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #06101f;
+      --surface:   #0d1d35;
+      --surface2:  #13264a;
+      --blue:      #2563eb;
+      --blue-lt:   #3b82f6;
+      --cyan:      #06b6d4;
+      --green:     #10b981;
+      --yellow:    #f59e0b;
+      --red:       #ef4444;
+      --text:      #e2e8f0;
+      --muted:     #64748b;
+      --border:    rgba(255,255,255,0.07);
+      --glow-blue: rgba(37,99,235,0.25);
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ─── HEADER ────────────────────────────────────────────────── */
+    .header {
+      background: linear-gradient(135deg, #0d1d35 0%, #162d52 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(12px);
+    }
+
+    .header-left { display: flex; align-items: center; gap: 16px; }
+
+    .logo {
+      background: linear-gradient(135deg, #2563eb 0%, #06b6d4 100%);
+      border-radius: 12px;
+      width: 48px; height: 48px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: 900; color: #fff;
+      box-shadow: 0 0 20px rgba(37,99,235,0.4);
+      flex-shrink: 0;
+    }
+
+    .header-title h1 { font-size: 18px; font-weight: 700; color: #fff; }
+    .header-title p  { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .header-right { display: flex; align-items: center; gap: 10px; }
+
+    .chip {
+      border-radius: 8px; padding: 7px 14px;
+      font-size: 13px; font-weight: 600;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .chip-client { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: #fff; }
+    .chip-period { background: rgba(37,99,235,0.15); border: 1px solid rgba(37,99,235,0.3); color: #93c5fd; }
+
+    .btn-print {
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      border: none; border-radius: 8px;
+      padding: 8px 16px; font-size: 13px; font-weight: 600; color: #fff;
+      cursor: pointer; transition: opacity .2s;
+    }
+    .btn-print:hover { opacity: .85; }
+
+    /* ─── LAYOUT ────────────────────────────────────────────────── */
+    .page { padding: 28px 32px 40px; max-width: 1600px; margin: 0 auto; }
+
+    .section-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 1.8px;
+      text-transform: uppercase; color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    /* ─── KPI CARDS ─────────────────────────────────────────────── */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 18px 16px;
+      position: relative;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(16px);
+      transition: box-shadow .2s, transform .2s;
+    }
+    .kpi-card.visible { opacity: 1; transform: translateY(0); }
+    .kpi-card:hover { box-shadow: 0 8px 32px rgba(0,0,0,.45); transform: translateY(-3px); }
+
+    .kpi-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      border-radius: 16px 16px 0 0;
+    }
+    .kpi-card.accent-gold::before   { background: linear-gradient(90deg,#f59e0b,#ef4444); }
+    .kpi-card.accent-green::before  { background: linear-gradient(90deg,#10b981,#06b6d4); }
+    .kpi-card.accent-blue::before   { background: linear-gradient(90deg,#2563eb,#8b5cf6); }
+    .kpi-card.accent-cyan::before   { background: linear-gradient(90deg,#06b6d4,#10b981); }
+
+    /* glow bg for hero card */
+    .kpi-card.hero { background: linear-gradient(160deg, #0f2042 0%, #0d1d35 100%); }
+    .kpi-card.hero::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse at 20% 50%, rgba(245,158,11,.07) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .kpi-label { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+
+    .kpi-value {
+      font-size: 30px; font-weight: 800; color: #fff; line-height: 1; margin-bottom: 8px;
+    }
+    .kpi-value.gold {
+      background: linear-gradient(135deg,#fbbf24,#f59e0b);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      font-size: 38px;
+    }
+    .kpi-value.green { color: var(--green); }
+    .kpi-value.cyan  { color: var(--cyan); }
+    .kpi-value small { font-size: 18px; font-weight: 600; color: var(--muted); }
+
+    .kpi-badge {
+      display: inline-flex; align-items: center; gap: 3px;
+      font-size: 11px; font-weight: 700;
+      padding: 3px 9px; border-radius: 20px;
+    }
+    .badge-up   { background: rgba(16,185,129,.15); color: #34d399; }
+    .badge-down { background: rgba(239,68,68,.15);  color: #f87171; }
+    .badge-neu  { background: rgba(245,158,11,.15); color: #fbbf24; }
+
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 5px; }
+
+    /* ─── MAIN GRID ─────────────────────────────────────────────── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 340px 1fr 300px;
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+
+    .card-title    { font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 4px; }
+    .card-subtitle { font-size: 12px; color: var(--muted); margin-bottom: 18px; }
+
+    /* ─── FUNNEL BARS ───────────────────────────────────────────── */
+    .legend { display: flex; gap: 14px; margin-bottom: 16px; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+    .dot-digai { background: linear-gradient(135deg,#2563eb,#06b6d4); }
+    .dot-sem   { background: #374151; }
+
+    .funnel-stage { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+    .f-label { font-size: 11px; color: var(--muted); width: 110px; flex-shrink: 0; text-align: right; padding-top: 2px; line-height: 1.3; }
+    .f-bars  { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+
+    .f-bar {
+      height: 19px; border-radius: 4px;
+      display: flex; align-items: center; padding: 0 8px;
+      font-size: 10px; font-weight: 700; color: rgba(255,255,255,.9);
+      white-space: nowrap; overflow: hidden;
+      transition: width 1.2s cubic-bezier(.16,1,.3,1);
+    }
+    .f-bar.digai { background: linear-gradient(90deg,#1d4ed8,#06b6d4); }
+    .f-bar.sem   { background: rgba(55,65,81,.8); }
+
+    .f-pct { font-size: 10px; color: var(--muted); margin-top: 2px; text-align: right; }
+
+    /* ─── BOTTOM GRID ───────────────────────────────────────────── */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    /* ─── KPI TABLE ─────────────────────────────────────────────── */
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      font-size: 10px; font-weight: 700; letter-spacing: 1px;
+      text-transform: uppercase; color: var(--muted);
+      padding: 8px 12px; text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    tbody td { padding: 13px 12px; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,.04); }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: rgba(255,255,255,.025); }
+    .td-before { color: var(--muted); }
+    .td-after  { color: var(--green); font-weight: 700; }
+    .td-var    { font-weight: 700; }
+    .pill { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+    .pill-g { background: rgba(16,185,129,.15); color: #34d399; }
+    .pill-r { background: rgba(239,68,68,.15);  color: #f87171; }
+    .pill-y { background: rgba(245,158,11,.15); color: #fbbf24; }
+
+    /* ─── INSIGHT BOX ───────────────────────────────────────────── */
+    .insight {
+      background: rgba(37,99,235,.09);
+      border: 1px solid rgba(37,99,235,.2);
+      border-radius: 10px; padding: 14px 16px; margin-top: 16px;
+      font-size: 12px; color: #93c5fd; line-height: 1.6;
+    }
+
+    /* ─── COST METRICS ──────────────────────────────────────────── */
+    .cost-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 11px 0; border-bottom: 1px solid var(--border);
+    }
+    .cost-row:last-child { border-bottom: none; }
+    .cost-lbl  { font-size: 13px; color: var(--muted); }
+    .cost-vals { display: flex; gap: 12px; align-items: center; }
+    .cv-ai  { font-size: 15px; font-weight: 800; color: var(--green); }
+    .cv-old { font-size: 12px; color: var(--muted); text-decoration: line-through; }
+
+    /* ─── MINI STATS ────────────────────────────────────────────── */
+    .mini-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+    .mini-stat {
+      background: rgba(255,255,255,.04); border-radius: 10px; padding: 14px;
+      text-align: center;
+    }
+    .mini-stat-label { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+    .mini-stat-value { font-size: 22px; font-weight: 800; color: #fff; }
+    .mini-stat-value.g { color: var(--green); }
+    .mini-stat-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    /* ─── CHART CONTAINERS ──────────────────────────────────────── */
+    .chart-wrap { position: relative; }
+
+    /* ─── FOOTER ────────────────────────────────────────────────── */
+    .footer {
+      text-align: center; padding: 24px 32px;
+      font-size: 12px; color: var(--muted);
+      border-top: 1px solid var(--border); margin-top: 8px;
+    }
+
+    /* ─── COUNT-UP ANIMATION ─────────────────────────────────────── */
+    .count-anim { transition: color .3s; }
+
+    /* ─── PRINT ─────────────────────────────────────────────────── */
+    @media print {
+      .btn-print { display: none; }
+      .header { position: static; }
+      .kpi-card { opacity: 1 !important; transform: none !important; }
+      body { background: #fff; color: #000; }
+    }
+
+    /* ─── RESPONSIVE ─────────────────────────────────────────────── */
+    @media (max-width: 1280px) {
+      .kpi-row       { grid-template-columns: repeat(3, 1fr); }
+      .main-grid     { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 900px) {
+      .kpi-row       { grid-template-columns: repeat(2, 1fr); }
+      .main-grid     { grid-template-columns: 1fr; }
+      .bottom-grid   { grid-template-columns: 1fr; }
+      .page          { padding: 16px; }
+      .header        { flex-direction: column; gap: 12px; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     CONFIG — Edite aqui para cada cliente
+═══════════════════════════════════════════════════════════════ -->
+<script>
+const DATA = {
+  cliente:  "Atento",
+  periodo:  "Nov 2020 — Análise Acumulada",
+  roi:      244,
+  economia: 1853809.06,
+  feeMensal: 7600,
+
+  kpis: {
+    assertividade: { sem: 21.23, com: 33.01, dir: "up",  fmt: "%" },
+    adesao:        { sem: 89.04, com: 78.56, dir: "neu", fmt: "%" },
+    sla:           { sem: 4.1,   com: 3.3,   dir: "up",  fmt: " dias" },
+    contratacoes:  { sem: 60,    com: 1249,  dir: "up",  fmt: "" },
+  },
+
+  custos: {
+    custoTA:   22.49,
+    custoAI:    0.15,
+    capacidadeTA: 211,
+    totalEntrevistas: 49565,
+  },
+
+  funil: [
+    { etapa: "Cadastro",         com: 49565, sem: 10138 },
+    { etapa: "Entrevista IA",    com: 29886, sem: 7325  },
+    { etapa: "Triagem",          com: 9559,  sem: 2078  },
+    { etapa: "Entrevista RH",    com: 6360,  sem: 626   },
+    { etapa: "Análise Interna",  com: 3174,  sem: 203   },
+    { etapa: "Contratação",      com: 1436,  sem: 61    },
+    { etapa: "Contratados",      com: 1249,  sem: 60    },
+  ],
+};
+</script>
+
+<!-- ═══════════════════════════════════════════════════════════════ HEADER -->
+<header class="header">
+  <div class="header-left">
+    <div class="logo">D<span style="font-size:12px;font-weight:600">AI</span></div>
+    <div class="header-title">
+      <h1>Dashboard Executivo de Impacto</h1>
+      <p>Resultados mensuráveis com IA na jornada de recrutamento e seleção</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="chip chip-client" id="clientChip">📊 <span id="clientName"></span></div>
+    <div class="chip chip-period" id="periodChip">📅 <span id="periodLabel"></span></div>
+    <button class="btn-print" onclick="window.print()">⬇ Exportar PDF</button>
+  </div>
+</header>
+
+<!-- ═══════════════════════════════════════════════════════════════ BODY -->
+<div class="page">
+
+  <!-- ── KPI HERO ROW ── -->
+  <div class="section-label">Indicadores Executivos — Impacto DigAI</div>
+  <div class="kpi-row">
+
+    <div class="kpi-card hero accent-gold">
+      <div class="kpi-label">ROI da Solução</div>
+      <div class="kpi-value gold" id="kpi-roi">—</div>
+      <div><span class="kpi-badge badge-up">↑ Retorno sobre Investimento</span></div>
+      <div class="kpi-sub" id="kpi-fee-sub"></div>
+    </div>
+
+    <div class="kpi-card accent-green">
+      <div class="kpi-label">Economia Gerada</div>
+      <div class="kpi-value green" id="kpi-eco">—</div>
+      <div><span class="kpi-badge badge-up">↑ vs processo manual</span></div>
+      <div class="kpi-sub" id="kpi-eco-sub"></div>
+    </div>
+
+    <div class="kpi-card accent-green">
+      <div class="kpi-label">Contratações com DigAI</div>
+      <div class="kpi-value" id="kpi-contratos">—</div>
+      <div><span class="kpi-badge badge-up" id="kpi-contratos-badge">—</span></div>
+      <div class="kpi-sub" id="kpi-contratos-sub"></div>
+    </div>
+
+    <div class="kpi-card accent-cyan">
+      <div class="kpi-label">Custo por Entrevista</div>
+      <div class="kpi-value green" id="kpi-custo">—</div>
+      <div><span class="kpi-badge badge-up" id="kpi-custo-badge">—</span></div>
+      <div class="kpi-sub" id="kpi-custo-sub"></div>
+    </div>
+
+    <div class="kpi-card accent-blue">
+      <div class="kpi-label">SLA — Tempo de Contratação</div>
+      <div class="kpi-value cyan" id="kpi-sla">—</div>
+      <div><span class="kpi-badge badge-up">↓ 19,5% mais rápido</span></div>
+      <div class="kpi-sub" id="kpi-sla-sub"></div>
+    </div>
+
+    <div class="kpi-card accent-green">
+      <div class="kpi-label">Assertividade de Seleção</div>
+      <div class="kpi-value" id="kpi-assert">—</div>
+      <div><span class="kpi-badge badge-up">↑ qualidade de match</span></div>
+      <div class="kpi-sub" id="kpi-assert-sub"></div>
+    </div>
+
+  </div><!-- /kpi-row -->
+
+  <!-- ── MAIN CHARTS ── -->
+  <div class="section-label">Análise de Funil e Custos</div>
+  <div class="main-grid">
+
+    <!-- Funil visual -->
+    <div class="card">
+      <div class="card-title">Funil de Recrutamento</div>
+      <div class="card-subtitle">Candidatos por etapa — Com vs Sem DigAI</div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot dot-digai"></div><span>Com DigAI</span></div>
+        <div class="legend-item"><div class="legend-dot dot-sem"></div><span>Sem DigAI</span></div>
+      </div>
+      <div id="funnelBars"></div>
+    </div>
+
+    <!-- Grouped bar chart -->
+    <div class="card">
+      <div class="card-title">Volume de Candidatos por Etapa</div>
+      <div class="card-subtitle">Escala de processamento comparada — Com vs Sem DigAI</div>
+      <div class="chart-wrap" style="height:300px">
+        <canvas id="chartFunnel"></canvas>
+      </div>
+    </div>
+
+    <!-- Cost card -->
+    <div class="card">
+      <div class="card-title">Análise de Custo Operacional</div>
+      <div class="card-subtitle">Custo por entrevista e economia total gerada</div>
+      <div class="chart-wrap" style="height:180px; margin-bottom:14px">
+        <canvas id="chartCost"></canvas>
+      </div>
+      <div class="cost-row">
+        <span class="cost-lbl">Custo / Entrevista</span>
+        <div class="cost-vals">
+          <span class="cv-ai" id="cc-ai">—</span>
+          <span class="cv-old" id="cc-ta">—</span>
+        </div>
+      </div>
+      <div class="cost-row">
+        <span class="cost-lbl">Entrevistas realizadas</span>
+        <div class="cost-vals">
+          <span class="cv-ai" id="cc-ei">—</span>
+        </div>
+      </div>
+      <div class="cost-row">
+        <span class="cost-lbl">Fee mensal DigAI</span>
+        <div class="cost-vals">
+          <span class="cv-ai" id="cc-fee">—</span>
+        </div>
+      </div>
+      <div class="cost-row">
+        <span class="cost-lbl" style="font-weight:700;color:var(--text)">Economia total</span>
+        <div class="cost-vals">
+          <span class="cv-ai" style="font-size:18px" id="cc-eco">—</span>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main-grid -->
+
+  <!-- ── BOTTOM ANALYSIS ── -->
+  <div class="section-label">Decomposição de Performance</div>
+  <div class="bottom-grid">
+
+    <!-- KPI Table -->
+    <div class="card">
+      <div class="card-title">KPIs de Performance Comparativos</div>
+      <div class="card-subtitle">Antes e depois da implementação DigAI</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Indicador</th>
+            <th>Sem DigAI</th>
+            <th>Com DigAI</th>
+            <th>Variação</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Assertividade</td>
+            <td class="td-before">21,23%</td>
+            <td class="td-after">33,01%</td>
+            <td><span class="pill pill-g">↑ +11,78 p.p.</span></td>
+          </tr>
+          <tr>
+            <td>Adesão ao Processo</td>
+            <td class="td-before">89,04%</td>
+            <td class="td-after" style="color:var(--yellow)">78,56%</td>
+            <td><span class="pill pill-y">↓ -10,48 p.p.</span></td>
+          </tr>
+          <tr>
+            <td>SLA (dias)</td>
+            <td class="td-before">4,1 dias</td>
+            <td class="td-after">3,3 dias</td>
+            <td><span class="pill pill-g">↓ -0,8 dias</span></td>
+          </tr>
+          <tr>
+            <td>Contratações</td>
+            <td class="td-before">60</td>
+            <td class="td-after">1.249</td>
+            <td><span class="pill pill-g">↑ +20,8x</span></td>
+          </tr>
+          <tr>
+            <td>Volume de Triagem</td>
+            <td class="td-before">10.138</td>
+            <td class="td-after">49.565</td>
+            <td><span class="pill pill-g">↑ +4,9x</span></td>
+          </tr>
+          <tr>
+            <td>Custo / Entrevista</td>
+            <td class="td-before">R$ 22,49</td>
+            <td class="td-after">R$ 0,15</td>
+            <td><span class="pill pill-g">↓ -99,3%</span></td>
+          </tr>
+          <tr>
+            <td>ROI</td>
+            <td class="td-before">—</td>
+            <td class="td-after" style="font-size:15px">244x</td>
+            <td><span class="pill pill-g">⭐ Retorno</span></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="insight">
+        💡 <strong>Insight:</strong> A queda na adesão (−10,48 p.p.) é esperada com volume 4,9× maior — mais candidatos de diferentes perfis entram no funil. O resultado líquido é 20,8× mais contratações com 99,3% menos custo por entrevista.
+      </div>
+    </div>
+
+    <!-- ROI Breakdown -->
+    <div class="card">
+      <div class="card-title">Decomposição do ROI — 244x</div>
+      <div class="card-subtitle">Como o retorno é gerado na prática</div>
+      <div class="chart-wrap" style="height:240px">
+        <canvas id="chartROI"></canvas>
+      </div>
+      <div class="mini-stats">
+        <div class="mini-stat">
+          <div class="mini-stat-label">Capacidade TA</div>
+          <div class="mini-stat-value">211</div>
+          <div class="mini-stat-sub">entrevistas/mês (manual)</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-label">Capacidade DigAI</div>
+          <div class="mini-stat-value g">49.565</div>
+          <div class="mini-stat-sub">entrevistas totais</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-label">Economia / Entrevista</div>
+          <div class="mini-stat-value g">R$ 22,34</div>
+          <div class="mini-stat-sub">poupado vs entrevista TA</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-label">Investimento Total</div>
+          <div class="mini-stat-value" style="font-size:18px">R$ 7.600</div>
+          <div class="mini-stat-sub">fee DigAI no período</div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /bottom-grid -->
+</div><!-- /page -->
+
+<footer class="footer">
+  Dashboard DigAI — <span id="footerCliente"></span> | Dados extraídos de Indicadores DigAI, Calculadora ROI e Funil Visual | Gerado em março 2026
+</footer>
+
+<!-- ═══════════════════════════════════════════════════════════════ SCRIPTS -->
+<script>
+/* ── helpers ── */
+const fmt  = (n, d=0) => n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtR = (n) => 'R$ ' + fmt(n, 2);
+const fmtRk = (n) => {
+  if (n >= 1e6) return 'R$ ' + fmt(n/1e6,2) + 'M';
+  if (n >= 1e3) return 'R$ ' + fmt(n/1e3,1) + 'K';
+  return fmtR(n);
+};
+
+/* ── populate header ── */
+document.getElementById('clientName').textContent  = DATA.cliente;
+document.getElementById('periodLabel').textContent = DATA.periodo;
+document.getElementById('footerCliente').textContent = DATA.cliente;
+
+/* ── populate KPI cards ── */
+document.getElementById('kpi-roi').textContent       = DATA.roi + 'x';
+document.getElementById('kpi-fee-sub').textContent   = 'Fee investido: ' + fmtR(DATA.feeMensal) + '/mês';
+document.getElementById('kpi-eco').textContent       = fmtRk(DATA.economia);
+document.getElementById('kpi-eco-sub').textContent   = fmtR(DATA.economia) + ' acumulado';
+
+const c = DATA.kpis.contratacoes;
+document.getElementById('kpi-contratos').textContent = fmt(c.com);
+document.getElementById('kpi-contratos-badge').textContent = '↑ ' + (c.com/c.sem).toFixed(1) + 'x vs sem DigAI';
+document.getElementById('kpi-contratos-sub').textContent   = 'Antes: ' + fmt(c.sem) + ' contratações';
+
+document.getElementById('kpi-custo').textContent     = 'R$ ' + DATA.custos.custoAI.toFixed(2).replace('.',',');
+document.getElementById('kpi-custo-badge').textContent = '↓ 99,3% vs TA manual';
+document.getElementById('kpi-custo-sub').textContent  = 'TA manual: R$ ' + DATA.custos.custoTA.toFixed(2).replace('.',',');
+
+const s = DATA.kpis.sla;
+document.getElementById('kpi-sla').textContent = s.com.toString().replace('.',',') + ' dias';
+document.getElementById('kpi-sla-sub').textContent = 'Antes: ' + s.sem.toString().replace('.',',') + ' dias';
+
+const a = DATA.kpis.assertividade;
+document.getElementById('kpi-assert').textContent = a.com.toFixed(2).replace('.',',') + '%';
+document.getElementById('kpi-assert-sub').textContent = 'Antes: ' + a.sem.toFixed(2).replace('.',',') + '% | +' + (a.com - a.sem).toFixed(2).replace('.',',') + ' p.p.';
+
+/* ── cost card ── */
+document.getElementById('cc-ai').textContent  = 'R$ ' + DATA.custos.custoAI.toFixed(2).replace('.',',');
+document.getElementById('cc-ta').textContent  = 'R$ ' + DATA.custos.custoTA.toFixed(2).replace('.',',');
+document.getElementById('cc-ei').textContent  = fmt(DATA.custos.totalEntrevistas);
+document.getElementById('cc-fee').textContent = fmtR(DATA.feeMensal);
+document.getElementById('cc-eco').textContent = fmtRk(DATA.economia);
+
+/* ── animate KPI cards ── */
+const cards = document.querySelectorAll('.kpi-card');
+cards.forEach((c, i) => setTimeout(() => c.classList.add('visible'), i * 80 + 200));
+
+/* ── render funnel bars ── */
+const maxFunil = DATA.funil[0].com;
+const funnelBarsEl = document.getElementById('funnelBars');
+DATA.funil.forEach(row => {
+  const pD = (row.com / maxFunil * 100).toFixed(1);
+  const pS = (row.sem / maxFunil * 100).toFixed(1);
+  const pctD = (row.com / DATA.funil[0].com * 100).toFixed(0);
+  const pctS = (row.sem / DATA.funil[0].sem * 100).toFixed(0);
+  funnelBarsEl.innerHTML += `
+    <div class="funnel-stage">
+      <div class="f-label">${row.etapa}</div>
+      <div class="f-bars">
+        <div class="f-bar digai" style="width:${pD}%">${fmt(row.com)} (${pctD}%)</div>
+        <div class="f-bar sem"   style="width:${pS}%">${fmt(row.sem)} (${pctS}%)</div>
+      </div>
+    </div>`;
+});
+
+/* ── chart defaults ── */
+Chart.defaults.color = '#64748b';
+Chart.defaults.font.family = "'Segoe UI', system-ui, sans-serif";
+
+const BLUE  = 'rgba(37,99,235,0.85)';
+const GRAY  = 'rgba(55,65,81,0.75)';
+const GREEN = 'rgba(16,185,129,0.85)';
+const GOLD  = 'rgba(245,158,11,0.85)';
+
+/* ── Chart 1: Funnel grouped bar ── */
+new Chart(document.getElementById('chartFunnel').getContext('2d'), {
+  type: 'bar',
+  data: {
+    labels: DATA.funil.map(r => r.etapa),
+    datasets: [
+      { label: 'Com DigAI', data: DATA.funil.map(r => r.com), backgroundColor: BLUE, borderRadius: 5 },
+      { label: 'Sem DigAI', data: DATA.funil.map(r => r.sem), backgroundColor: GRAY, borderRadius: 5 },
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { color: '#94a3b8', font: { size: 12 }, boxWidth: 12 } },
+      tooltip: {
+        callbacks: { label: ctx => `${ctx.dataset.label}: ${fmt(ctx.raw)}` }
+      }
+    },
+    scales: {
+      x: { ticks: { color: '#64748b', font: { size: 11 } }, grid: { color: 'rgba(255,255,255,0.05)' } },
+      y: { ticks: { color: '#64748b', font: { size: 11 }, callback: v => v >= 1000 ? (v/1000).toFixed(0)+'k' : v },
+           grid: { color: 'rgba(255,255,255,0.05)' } }
+    }
+  }
+});
+
+/* ── Chart 2: Cost comparison horizontal bar ── */
+const custoTA_total = DATA.custos.custoTA * DATA.custos.totalEntrevistas;
+const custoAI_total = DATA.custos.custoAI * DATA.custos.totalEntrevistas;
+new Chart(document.getElementById('chartCost').getContext('2d'), {
+  type: 'bar',
+  data: {
+    labels: ['Custo se fosse TA', 'Custo com DigAI', 'Economia Líquida'],
+    datasets: [{
+      data: [custoTA_total, DATA.feeMensal, DATA.economia],
+      backgroundColor: [GRAY, BLUE, GREEN],
+      borderRadius: 6,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: { label: ctx => 'R$ ' + fmt(ctx.raw, 0) }
+      }
+    },
+    scales: {
+      x: { ticks: { color: '#64748b', font: { size: 10 }, callback: v => 'R$' + (v/1e6).toFixed(1)+'M' },
+           grid: { color: 'rgba(255,255,255,0.05)' } },
+      y: { ticks: { color: '#94a3b8', font: { size: 11 } }, grid: { display: false } }
+    }
+  }
+});
+
+/* ── Chart 3: ROI bar ── */
+new Chart(document.getElementById('chartROI').getContext('2d'), {
+  type: 'bar',
+  data: {
+    labels: ['Assertividade\n(%)', 'Adesão\n(%)', 'SLA\n(dias)', 'Custo/Entrev.\n(R$)'],
+    datasets: [
+      { label: 'Sem DigAI', data: [21.23, 89.04, 4.1, 22.49], backgroundColor: GRAY, borderRadius: 5 },
+      { label: 'Com DigAI', data: [33.01, 78.56, 3.3, 0.15],  backgroundColor: BLUE, borderRadius: 5 },
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { color: '#94a3b8', font: { size: 12 }, boxWidth: 12 } },
+      tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.raw}` } }
+    },
+    scales: {
+      x: { ticks: { color: '#64748b', font: { size: 11 } }, grid: { color: 'rgba(255,255,255,0.05)' } },
+      y: { ticks: { color: '#64748b', font: { size: 11 } }, grid: { color: 'rgba(255,255,255,0.05)' } }
+    }
+  }
+});
+</script>
+</body>
+</html>
